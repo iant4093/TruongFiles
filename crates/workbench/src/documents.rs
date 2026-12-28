@@ -73,13 +73,12 @@ struct Flow {
     lists: Vec<Option<u64>>,
     code: bool,
     table_head: bool,
-    blocks: Vec<Block>,
 }
 impl Flow {
-    fn flush(&mut self) {
+    fn flush(&mut self, emit: &mut impl FnMut(Block) -> Result<()>) -> Result<()> {
         let text = std::mem::take(&mut self.text);
         if text.trim().is_empty() {
-            return;
+            return Ok(());
         }
         let size = match self.heading {
             Some(HeadingLevel::H1) => 24.0,
@@ -90,7 +89,7 @@ impl Flow {
             None => 11.0,
         };
         let indent = (self.quote + self.lists.len()).min(8) as f32 * 13.0;
-        self.blocks.push(Block {
+        emit(Block {
             text,
             size,
             bold: self.heading.is_some() || self.table_head,
@@ -103,47 +102,53 @@ impl Flow {
             } else {
                 3.0
             },
-        });
+        })
     }
 }
-pub(super) fn blocks(source: &str) -> Vec<Block> {
+
+/// Deliver blocks as the parser finishes them. This keeps long exports responsive
+/// to cancellation without retaining every paragraph until layout begins.
+pub(super) fn for_each_block(
+    source: &str,
+    mut emit: impl FnMut(Block) -> Result<()>,
+) -> Result<()> {
     let mut flow = Flow::default();
     for event in parser(source) {
         match event {
             Event::Start(Tag::Heading { level, .. }) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.heading = Some(level)
             }
             Event::End(TagEnd::Heading(_)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.heading = None
             }
             Event::Start(Tag::CodeBlock(_)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.code = true;
             }
             Event::End(TagEnd::CodeBlock) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.code = false;
             }
             Event::Start(Tag::BlockQuote(_)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.quote += 1;
             }
             Event::End(TagEnd::BlockQuote(_)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.quote = flow.quote.saturating_sub(1);
             }
             Event::Start(Tag::List(n)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.lists.push(n);
             }
             Event::End(TagEnd::List(_)) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.lists.pop();
             }
             Event::Start(Tag::Item) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 if let Some(Some(n)) = flow.lists.last_mut() {
                     flow.text.push_str(&format!("{n}. "));
                     *n += 1;
@@ -152,16 +157,16 @@ pub(super) fn blocks(source: &str) -> Vec<Block> {
                 }
             }
             Event::Start(Tag::TableHead) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.table_head = true;
             }
             Event::End(TagEnd::TableHead) => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.table_head = false;
             }
             Event::End(TagEnd::TableCell) => flow.text.push_str("     "),
             Event::End(TagEnd::TableRow | TagEnd::Paragraph | TagEnd::Item | TagEnd::HtmlBlock) => {
-                flow.flush()
+                flow.flush(&mut emit)?
             }
             Event::Text(s) | Event::Code(s) | Event::Html(s) | Event::InlineHtml(s) => {
                 flow.text.push_str(&s)
@@ -170,20 +175,45 @@ pub(super) fn blocks(source: &str) -> Vec<Block> {
             Event::HardBreak => flow.text.push('\n'),
             Event::TaskListMarker(done) => flow.text.push_str(if done { "[x] " } else { "[ ] " }),
             Event::Rule => {
-                flow.flush();
+                flow.flush(&mut emit)?;
                 flow.text.push_str("———");
-                flow.flush();
+                flow.flush(&mut emit)?;
             }
             _ => {}
         }
     }
-    flow.flush();
-    flow.blocks
+    flow.flush(&mut emit)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn emits_blocks_in_order_and_stops_on_the_first_render_error() {
+        let source = "# Title\n\nBody\n\n---\n\n> Quoted\n\n1. First\n2. Last";
+        let mut blocks = Vec::new();
+        for_each_block(source, |b| {
+            blocks.push(b.text);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            blocks,
+            ["Title", "Body", "———", "Quoted", "1. First", "2. Last"]
+        );
+
+        let mut seen = 0;
+        let result = for_each_block(source, |_| {
+            seen += 1;
+            if seen == 2 {
+                return Err(Error::Cancelled);
+            }
+            Ok(())
+        });
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(seen, 2);
+    }
+
     #[test]
     fn html_never_preserves_active_markup_or_loads_external_images() {
         let result=html("# Heading\n\n<script>danger()</script>\n\n![alt](https://example.invalid/img)\n\n[x](javascript:alert) [ok](https://example.com)");

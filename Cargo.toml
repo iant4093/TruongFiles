@@ -17,7 +17,7 @@ webp = {version="0.3.1",default-features=false}
 csv = "1.4"
 parquet = {version="60.3", default-features=false, features=["snap","json","zstd","brotli","flate2-zlib-rs","lz4"]}
 pdf-writer = "0.16"
-ttf-parser = "0.25"
+skrifa = { version="0.50",default-features=false,features=["std"] }
 pulldown-cmark = {version="0.13.6",default-features=false,features=["html"]}
 memchr = "2.7"
 rustls = {version="0.23",default-features=false,features=["ring","std","tls12"]}

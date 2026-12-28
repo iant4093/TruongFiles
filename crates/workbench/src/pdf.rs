@@ -5,12 +5,23 @@ use pdf_writer::{
     types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap},
     Content, Filter, Finish, Name, Pdf, Rect, Ref, Str,
 };
+use skrifa::{
+    charmap::Charmap,
+    metrics::{GlyphMetrics, Metrics},
+    prelude::{FontRef, GlyphId, LocationRef, MetadataProvider, Size},
+};
 use std::{
     collections::BTreeMap,
     io::Write,
     path::{Path, PathBuf},
 };
-use ttf_parser::{Face, GlyphId};
+
+fn missing_glyph(ch: char) -> Error {
+    Error::Invalid(format!(
+        "The bundled PDF font lacks the character U+{:04X}. Export to HTML to keep all characters.",
+        ch as u32
+    ))
+}
 
 fn invalid(s: &str) -> Error {
     Error::Invalid(s.into())
@@ -83,7 +94,10 @@ impl Book {
 }
 
 struct Font<'a> {
-    face: Face<'a>,
+    chars: Charmap<'a>,
+    ascii: [GlyphId; 128],
+    advances: GlyphMetrics<'a>,
+    metrics: Metrics,
     source: &'a [u8],
     map: BTreeMap<u16, char>,
     scale: f32,
@@ -98,21 +112,48 @@ fn system_info() -> SystemInfo<'static> {
 }
 impl<'a> Font<'a> {
     fn new(source: &'a [u8], bold: bool) -> Result<Self> {
-        let face = Face::parse(source, 0).map_err(|_| invalid("Invalid document font."))?;
-        let scale = 1000. / f32::from(face.units_per_em());
+        let face = FontRef::new(source).map_err(|_| invalid("Invalid document font."))?;
+        let size = Size::unscaled();
+        let location = LocationRef::default();
+        let metrics = face.metrics(size, location);
+        if !(16..=16384).contains(&metrics.units_per_em) {
+            return Err(invalid("Invalid document font."));
+        }
+        let scale = 1000. / f32::from(metrics.units_per_em);
+        let chars = face.charmap();
+        if !chars.has_map() || metrics.glyph_count == 0 {
+            return Err(invalid("Invalid document font."));
+        }
+        // Layout and encoding both look up every character. Cache common IDs
+        // once per font and use its Unicode map for everything else.
+        let ascii = std::array::from_fn(|code| chars.map(code as u32).unwrap_or(GlyphId::NOTDEF));
         Ok(Self {
-            face,
+            chars,
+            ascii,
+            advances: face.glyph_metrics(size, location),
+            metrics,
             source,
             map: BTreeMap::new(),
             scale,
             bold,
         })
     }
-    fn glyph(&self, ch: char) -> Result<GlyphId> {
-        self.face.glyph_index(ch).ok_or_else(||Error::Invalid(format!("The bundled PDF font lacks the character U+{:04X}. Export to HTML to keep all characters.",ch as u32)))
+    fn glyph(&self, ch: char) -> Result<u16> {
+        let id = if ch.is_ascii() {
+            self.ascii[ch as usize]
+        } else {
+            self.chars.map(ch).unwrap_or(GlyphId::NOTDEF)
+        };
+        if id == GlyphId::NOTDEF || id.to_u32() >= self.metrics.glyph_count {
+            return Err(missing_glyph(ch));
+        }
+        u16::try_from(id.to_u32()).map_err(|_| missing_glyph(ch))
     }
-    fn width(&self, id: GlyphId) -> f32 {
-        f32::from(self.face.glyph_hor_advance(id).unwrap_or(0)) * self.scale
+    fn width(&self, id: u16) -> f32 {
+        self.advances
+            .advance_width(GlyphId::new(u32::from(id)))
+            .unwrap_or(0.)
+            * self.scale
     }
     fn refname(&self) -> Name<'static> {
         if self.bold {
@@ -121,48 +162,73 @@ impl<'a> Font<'a> {
             Name(b"F1")
         }
     }
-    fn line(&mut self, text: &str) -> Result<Vec<u8>> {
-        let mut out = Vec::with_capacity(text.len() * 2);
-        for ch in text.chars() {
-            let id = self.glyph(ch)?.0;
-            self.map.entry(id).or_insert(ch);
-            out.extend(id.to_be_bytes());
-        }
-        Ok(out)
-    }
-    fn wrap(&self, text: &str, size: f32, limit: f32) -> Result<Vec<String>> {
-        let mut lines = Vec::new();
+    fn write_lines(
+        &mut self,
+        text: &str,
+        size: f32,
+        limit: f32,
+        cancel: &impl Fn() -> bool,
+        mut write: impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        // Only keep the current line and reuse both buffers across the block.
+        let mut line = String::new();
+        let mut encoded = Vec::new();
+        let mut flush = |font: &mut Self, line: &mut String| -> Result<()> {
+            if cancel() {
+                return Err(Error::Cancelled);
+            }
+            encoded.clear();
+            for ch in line.trim_end().chars() {
+                let id = font.glyph(ch)?;
+                font.map.entry(id).or_insert(ch);
+                encoded.extend(id.to_be_bytes());
+            }
+            line.clear();
+            write(&encoded)
+        };
         for source in text.lines() {
-            let clean = source.replace('\t', "    ");
-            let mut line = String::new();
+            let expanded;
+            let text = if source.contains('\t') {
+                expanded = source.replace('\t', "    ");
+                &expanded
+            } else {
+                source
+            };
             let mut width = 0.;
-            for word in clean.split_inclusive(' ') {
+            for word in text.split_inclusive(' ') {
                 let mut advance = 0.;
-                for c in word.chars() {
-                    advance += self.width(self.glyph(c)?) * size / 1000.;
+                for (i, ch) in word.chars().enumerate() {
+                    if i != 0 && i.is_multiple_of(4096) && cancel() {
+                        return Err(Error::Cancelled);
+                    }
+                    advance += self.width(self.glyph(ch)?) * size / 1000.;
+                    // Once a word is too long we lay it out character by character.
+                    if advance > limit {
+                        break;
+                    }
                 }
                 if !line.is_empty() && width + advance > limit {
-                    lines.push(std::mem::take(&mut line));
+                    flush(self, &mut line)?;
                     width = 0.;
                 }
                 if advance <= limit {
                     line.push_str(word);
                     width += advance;
                 } else {
-                    for c in word.chars() {
-                        let w = self.width(self.glyph(c)?) * size / 1000.;
+                    for ch in word.chars() {
+                        let w = self.width(self.glyph(ch)?) * size / 1000.;
                         if width + w > limit && !line.is_empty() {
-                            lines.push(std::mem::take(&mut line));
+                            flush(self, &mut line)?;
                             width = 0.;
                         }
-                        line.push(c);
+                        line.push(ch);
                         width += w;
                     }
                 }
             }
-            lines.push(line);
+            flush(self, &mut line)?;
         }
-        Ok(lines)
+        Ok(())
     }
     fn embed(&self, pdf: &mut Pdf) -> Result<()> {
         let n = if self.bold { 15 } else { 10 };
@@ -189,13 +255,16 @@ impl<'a> Font<'a> {
         let mut widths = font.widths();
         let mut cmap = UnicodeCmap::<u16>::new(Name(b"TruongFiles-Unicode"), system_info());
         for (&glyph, &ch) in &self.map {
-            widths.consecutive(glyph, [self.width(GlyphId(glyph))]);
+            widths.consecutive(glyph, [self.width(glyph)]);
             cmap.pair(glyph, ch);
         }
         widths.finish();
         font.finish();
-        let rect = self.face.global_bounding_box();
-        let scale = |x: i16| f32::from(x) * self.scale;
+        let rect = self
+            .metrics
+            .bounds
+            .ok_or_else(|| invalid("Invalid document font."))?;
+        let scale = |x: f32| x * self.scale;
         pdf.font_descriptor(descriptor)
             .name(name)
             .flags(FontFlags::NON_SYMBOLIC)
@@ -205,10 +274,10 @@ impl<'a> Font<'a> {
                 scale(rect.x_max),
                 scale(rect.y_max),
             ))
-            .ascent(scale(self.face.ascender()))
-            .descent(scale(self.face.descender()))
+            .ascent(scale(self.metrics.ascent))
+            .descent(scale(self.metrics.descent))
             .cap_height(scale(
-                self.face.capital_height().unwrap_or(self.face.ascender()),
+                self.metrics.cap_height.unwrap_or(self.metrics.ascent),
             ))
             .italic_angle(0.)
             .stem_v(if self.bold { 140. } else { 80. })
@@ -222,6 +291,9 @@ impl<'a> Font<'a> {
     }
 }
 pub fn markdown(text: &str, fonts: &Path, cancel: impl Fn() -> bool) -> Result<Vec<u8>> {
+    if cancel() {
+        return Err(Error::Cancelled);
+    }
     let regular = std::fs::read(fonts.join("NotoSans-Regular.ttf"))?;
     let bold = std::fs::read(fonts.join("NotoSans-Bold.ttf"))?;
     let mut normal = Font::new(&regular, false)?;
@@ -229,7 +301,7 @@ pub fn markdown(text: &str, fonts: &Path, cancel: impl Fn() -> bool) -> Result<V
     let mut pdf = Book::new();
     let mut page = Content::new();
     let mut y = HEIGHT - MARGIN;
-    for block in documents::blocks(text) {
+    documents::for_each_block(text, |block| {
         if cancel() {
             return Err(Error::Cancelled);
         }
@@ -240,28 +312,38 @@ pub fn markdown(text: &str, fonts: &Path, cancel: impl Fn() -> bool) -> Result<V
         };
         let left = MARGIN + block.indent;
         let height = block.size * 1.48;
-        let lines = font.wrap(&block.text, block.size, WIDTH - MARGIN - left - 8.)?;
+        let name = font.refname();
+        let mut first = true;
         y -= block.space;
-        for (i, line) in lines.into_iter().enumerate() {
-            if y - height - (if block.bold && i == 0 { 20. } else { 0. }) < MARGIN {
-                pdf.page(page, None, false)?;
-                page = Content::new();
-                y = HEIGHT - MARGIN;
-            }
-            y -= height;
-            if block.code {
-                page.set_fill_rgb(0.94, 0.95, 0.97)
-                    .rect(left - 3., y - 3., WIDTH - MARGIN - left + 3., height + 0.3)
-                    .fill_nonzero();
-            }
-            let bytes = font.line(line.trim_end())?;
-            page.set_fill_rgb(0.11, 0.15, 0.21)
-                .begin_text()
-                .set_font(font.refname(), block.size)
-                .set_text_matrix([1., 0., 0., 1., left, y])
-                .show(Str(&bytes))
-                .end_text();
-        }
+        font.write_lines(
+            &block.text,
+            block.size,
+            WIDTH - MARGIN - left - 8.,
+            &cancel,
+            |bytes| {
+                if y - height - (if block.bold && first { 20. } else { 0. }) < MARGIN {
+                    pdf.page(std::mem::replace(&mut page, Content::new()), None, false)?;
+                    y = HEIGHT - MARGIN;
+                }
+                y -= height;
+                if block.code {
+                    page.set_fill_rgb(0.94, 0.95, 0.97)
+                        .rect(left - 3., y - 3., WIDTH - MARGIN - left + 3., height + 0.3)
+                        .fill_nonzero();
+                }
+                first = false;
+                page.set_fill_rgb(0.11, 0.15, 0.21)
+                    .begin_text()
+                    .set_font(name, block.size)
+                    .set_text_matrix([1., 0., 0., 1., left, y])
+                    .show(Str(bytes))
+                    .end_text();
+                Ok(())
+            },
+        )
+    })?;
+    if cancel() {
+        return Err(Error::Cancelled);
     }
     pdf.page(page, None, false)?;
     normal.embed(&mut pdf.pdf)?;
@@ -345,9 +427,43 @@ mod tests {
         ));
     }
     #[test]
+    fn cancelled_markdown_skips_font_io_and_invalid_fonts_return_an_error() {
+        let empty = tempfile::tempdir().unwrap();
+        assert!(matches!(
+            markdown("A note", empty.path(), || true),
+            Err(Error::Cancelled)
+        ));
+        assert!(matches!(Font::new(&[0; 64], false), Err(Error::Invalid(_))));
+    }
+
+    #[test]
     #[ignore = "requires staged fonts"]
     fn unicode_markdown_wraps_and_paginates() {
         let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/binaries/fonts");
+        for name in ["Regular", "Bold"] {
+            let bytes = std::fs::read(fonts.join(format!("NotoSans-{name}.ttf"))).unwrap();
+            let mut font = Font::new(&bytes, name == "Bold").unwrap();
+            assert!(font.glyph('Đ').is_ok() && font.glyph('ẵ').is_ok());
+            assert!(matches!(font.glyph('\u{ffff}'), Err(Error::Invalid(_))));
+            let mut lines = 0;
+            let result = font.write_lines(&"a".repeat(80_000), 12., 200., &|| false, |_| {
+                lines += 1;
+                if lines == 3 {
+                    return Err(Error::Cancelled);
+                }
+                Ok(())
+            });
+            assert!(matches!(result, Err(Error::Cancelled)));
+            assert_eq!(lines, 3);
+        }
+        let checks = std::cell::Cell::new(0);
+        let result = markdown(&"ĐàNẵng".repeat(15_000), &fonts, || {
+            checks.set(checks.get() + 1);
+            checks.get() == 5
+        });
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(checks.get(), 5);
+
         let doc = format!(
             "# Chào Trương\n\n{}",
             "Longer paragraph with an accented letter.\n\n".repeat(200)
