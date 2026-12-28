@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::{
     collections::{BTreeMap, HashSet},
     fs::File,
-    io::Read,
+    io::{BufReader, Read},
     path::{Path, PathBuf},
 };
 use tokio_util::sync::CancellationToken;
@@ -77,6 +77,19 @@ pub fn bad_entry() -> AppError {
     AppError::InvalidLocation(
         "The archive contains an unsafe path, a link or an unsupported entry.".into(),
     )
+}
+pub type ZipReader = ZipArchive<BufReader<File>>;
+pub fn open_zip(path: &Path) -> ResultOf<ZipReader> {
+    let input = BufReader::with_capacity(128 * 1024, File::open(path)?);
+    let archive = ZipArchive::new(input).map_err(bad_zip)?;
+    // Duplicate raw names collapse into one entry in the library's name map.
+    // Reject them before displaying a partial list or choosing a copy to read.
+    if archive.has_duplicate_names() {
+        return Err(AppError::Conflict(
+            "The archive contains duplicate paths.".into(),
+        ));
+    }
+    Ok(archive)
 }
 pub fn bad_zip(err: zip::result::ZipError) -> AppError {
     let msg = err.to_string();
@@ -170,22 +183,25 @@ pub fn members(
         return Err(bad_entry());
     }
     let mut files = vec![];
+    check(cancel)?;
     let max = 250_000;
     let too_many =
         || AppError::Unsupported("Archive has too many entries to preview safely.".into());
     match format(path) {
         Format::Zip => {
-            let mut zip = ZipArchive::new(File::open(path)?).map_err(bad_zip)?;
+            let zip = open_zip(path)?;
             if zip.len() > max {
                 return Err(too_many());
             }
             for index in 0..zip.len() {
                 check(cancel)?;
-                let entry = zip.by_index_raw(index).map_err(bad_zip)?;
+                // Listing only needs the central directory. Opening a stream
+                // for each entry would also seek through the file contents.
+                let entry = zip.by_index_data(index).map_err(bad_zip)?;
                 if entry.is_symlink() {
                     return Err(bad_entry());
                 }
-                let key = safe(entry.name())?;
+                let key = safe(&entry.name().map_err(bad_zip)?)?;
                 if key.is_empty() {
                     continue;
                 }
@@ -466,6 +482,65 @@ pub fn listing(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zip_listing_keeps_unicode_names_and_indices_for_large_directories() {
+        use std::io::Write;
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("pictures.zip");
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for index in 0..4096 {
+            writer
+                .start_file(format!("Ảnh/Đà Nẵng {index}.txt"), options)
+                .unwrap();
+            writer.write_all(&[1, 2, 3]).unwrap();
+        }
+        std::fs::write(&path, writer.finish().unwrap().into_inner()).unwrap();
+        let token = CancellationToken::new();
+        let entries = members(&Tools::fixtures(), &path, None, &token).unwrap();
+        assert_eq!(entries.len(), 4096);
+        for (index, entry) in entries.iter().enumerate() {
+            assert_eq!(entry.key, format!("Ảnh/Đà Nẵng {index}.txt"));
+            assert_eq!(
+                (entry.index, entry.size, entry.dir, entry.encrypted),
+                (index, 3, false, false)
+            );
+        }
+        token.cancel();
+        assert!(matches!(
+            members(&Tools::fixtures(), &path, None, &token),
+            Err(AppError::Cancelled(_))
+        ));
+    }
+
+    #[test]
+    fn duplicate_zip_names_do_not_silently_hide_a_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("duplicates.zip");
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for name in ["first.txt", "other.txt"] {
+            writer
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+        }
+        // The writer enforces unique names. Give the second member the
+        // same name in its local header and central directory entry.
+        let mut bytes = writer.finish().unwrap().into_inner();
+        let other = b"other.txt";
+        let offsets: Vec<_> = bytes
+            .windows(other.len())
+            .enumerate()
+            .filter_map(|(i, b)| (b == other).then_some(i))
+            .collect();
+        assert_eq!(offsets.len(), 2);
+        for pos in offsets {
+            bytes[pos..pos + other.len()].copy_from_slice(b"first.txt");
+        }
+        std::fs::write(&path, bytes).unwrap();
+        assert!(matches!(open_zip(&path), Err(AppError::Conflict(_))));
+    }
 
     #[test]
     fn archive_search_finds_implicit_folders_within_scope_without_extracting() {

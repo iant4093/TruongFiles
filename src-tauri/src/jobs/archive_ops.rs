@@ -22,7 +22,7 @@ use std::{
 };
 use tauri::{ipc::Channel, AppHandle, Manager, State};
 use walkdir::WalkDir;
-use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+use zip::{write::SimpleFileOptions, ZipWriter};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -141,7 +141,7 @@ impl Output<'_> {
     }
     fn zip(
         &mut self,
-        zip: &mut ZipArchive<File>,
+        zip: &mut archive::ZipReader,
         entry: &Member,
         password: Option<&str>,
         target: &mut dyn Write,
@@ -152,7 +152,7 @@ impl Output<'_> {
             zip.by_index(entry.index)
         }
         .map_err(archive::bad_zip)?;
-        if archive::safe(reader.name())? != entry.key
+        if archive::safe(&reader.name().map_err(archive::bad_zip)?)? != entry.key
             || reader.is_symlink()
             || reader.size() != entry.size
         {
@@ -255,7 +255,7 @@ pub(crate) fn checksum(
     let mut hash = Sha256::new();
     match archive::format(&path) {
         Format::Zip => {
-            let mut zip = ZipArchive::new(File::open(&path)?).map_err(archive::bad_zip)?;
+            let mut zip = archive::open_zip(&path)?;
             out.zip(&mut zip, entry, password, &mut hash)?;
         }
         Format::Seven => out.seven(tools, &path, entry, password, &mut hash)?,
@@ -514,7 +514,7 @@ pub(crate) fn unpack_inner(
     };
     match archive::format(path) {
         Format::Zip => {
-            let mut zip = ZipArchive::new(File::open(path)?).map_err(archive::bad_zip)?;
+            let mut zip = archive::open_zip(path)?;
             for (entry, target) in plan.values() {
                 out.zip(&mut zip, entry, password, &mut File::create_new(target)?)?;
             }

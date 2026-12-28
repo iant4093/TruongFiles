@@ -1,12 +1,12 @@
 name: Dependency audit
 
 # Weekly check of the Rust and npm libraries the app ships against the public advisory databases.
-# Dependabot only watches the GitHub Actions; this catches known-vulnerable app libraries between reviews.
+# The lockfile covers other platforms too. Audit the complete graphs Cargo resolves for this app.
 on:
   schedule:
     - cron: "23 15 * * 1" # Mondays, 7:23 AM Pacific
   pull_request:
-    paths: ["**/Cargo.lock", "**/package-lock.json", ".github/workflows/audit.yml"]
+    paths: ["**/Cargo.lock", "**/Cargo.toml", "**/package-lock.json", ".github/workflows/audit.yml", ".github/scripts/desktop-lock.py"]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,8 @@ jobs:
         working-directory: .
         run: |
           command -v cargo-audit >/dev/null || cargo install cargo-audit --locked --version 0.23.0
-          cargo audit
+          python3 .github/scripts/desktop-lock.py > "$RUNNER_TEMP/Cargo.lock"
+          cargo audit --file "$RUNNER_TEMP/Cargo.lock"
       - name: npm advisories (shipped packages)
         if: ${{ !cancelled() }}
         working-directory: .

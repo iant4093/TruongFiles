@@ -21,6 +21,9 @@ const target = join(root, 'target', 'sidecars');
 const bin = join(root, 'src-tauri', 'binaries');
 const win = process.platform === 'win32';
 const platform = process.platform + '-' + process.arch;
+// Git Bash puts GNU tar first. Windows bsdtar reads ZIP and 7z files and
+// treats drive-qualified paths as local files.
+const tar = win ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
 const suffix = win ? '.exe' : '';
 if (process.platform === 'darwin') process.env.MACOSX_DEPLOYMENT_TARGET = minimumMacOS;
 mkdirSync(target, { recursive: true });
@@ -130,14 +133,14 @@ function seven() {
       if (offset < 0) throw new Error('Missing 7-Zip payload');
       const payload = join(dir, 'files.7z');
       writeFileSync(payload, bytes.subarray(offset));
-      run('tar.exe', ['-xf', payload, '7z.exe', '7z.dll', 'License.txt'], dir);
+      run(tar, ['-xf', payload, '7z.exe', '7z.dll', 'License.txt'], dir);
       return {
         '7zz.exe': join(dir, '7z.exe'),
         '7z.dll': join(dir, '7z.dll'),
         'License.txt': join(dir, 'License.txt'),
       };
     }
-    run('tar', ['-xf', src], dir);
+    run(tar, ['-xf', src], dir);
     return { '7zz': join(dir, '7zz'), 'License.txt': join(dir, 'License.txt') };
   });
 }
@@ -155,8 +158,8 @@ function macRclone(dir, version) {
     `https://downloads.rclone.org/${version}/rclone-${version}.tar.gz`,
     '94a46df7e1d2ba67c0d7f55e00906f70da14010a449507df8c6b85d59a6fb6f2',
   );
-  run('tar', ['-xzf', go], dir);
-  run('tar', ['-xzf', archive], dir);
+  run(tar, ['-xzf', go], dir);
+  run(tar, ['-xzf', archive], dir);
   const source = join(dir, 'rclone-' + version);
   const output = join(dir, 'rclone');
   const goroot = join(dir, 'go');
@@ -225,7 +228,7 @@ function rclone() {
       'rclone-LICENSE.txt',
     );
     const tool = 'rclone' + suffix;
-    run('tar.exe', ['-xf', archive, folder + '/' + tool], dir);
+    run(tar, ['-xf', archive, folder + '/' + tool], dir);
     return { [tool]: join(dir, folder, tool), 'License.txt': license };
   });
 }
@@ -261,7 +264,7 @@ function ffmpeg() {
         'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd',
       );
       run(
-        'tar.exe',
+        tar,
         [
           '-xf',
           archive,
@@ -290,8 +293,8 @@ function ffmpeg() {
     // Use a scratch directory without spaces for the two configure scripts.
     const work = mkdtempSync('/tmp/truongfiles-media-');
     try {
-      run('tar', ['-xf', archive], work);
-      run('tar', ['-xf', lame], work);
+      run(tar, ['-xf', archive], work);
+      run(tar, ['-xf', lame], work);
       const src = join(work, 'ffmpeg-' + version);
       const lib = join(work, 'lame-4.1');
       const prefix = join(work, 'static');
