@@ -97,3 +97,26 @@ it('keeps independent editor focus in a split view and routes F6 to the other co
   expect(right.getByRole('tab', { selected: true }).textContent).toContain('Untitled');
   expect(useWorkspace.getState().focused).toBe('left');
 });
+
+it('moves a pointer click into the editor but lets the keyboard browse past it', async () => {
+  scratch('left');
+  mount();
+  await screen.findByLabelText('Scratch editor');
+  const [home, text] = screen.getAllByRole('tab');
+  act(() => text.focus());
+  press('ArrowLeft');
+  checkTab(home);
+  press('End');
+  checkTab(text);
+  press(' ');
+  expect(document.activeElement).toBe(screen.getByLabelText('Scratch editor'));
+  act(() => text.focus());
+  fireEvent.click(text, { detail: 1 });
+  expect(document.activeElement).toBe(screen.getByLabelText('Scratch editor'));
+  act(() => text.focus());
+  press('Home');
+  checkTab(home);
+  act(() => text.focus());
+  fireEvent.click(text, { detail: 1 });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Scratch editor')));
+});

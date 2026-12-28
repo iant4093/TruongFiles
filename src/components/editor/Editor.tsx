@@ -174,7 +174,7 @@ export default function Editor({ tab }: { tab: BufferTab }) {
     // Don't take focus from the tab strip, a dialog or the other pane in that case.
     if (
       useWorkspace.getState().focused === tab.side &&
-      !document.activeElement?.closest('.tab-main:focus-visible') &&
+      !document.activeElement?.closest('.tab-main') &&
       !document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')
     )
       view.focus();

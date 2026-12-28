@@ -42,6 +42,15 @@ function Tabs({ side, pane }: { side: Side; pane: Pane }) {
       selected?.focus({ preventScroll: true });
     returning.current = false;
   }, [pane.selected, pane.tabs.length, editorId, editors.length]);
+  function enterPanel() {
+    const content = document
+      .getElementById(`panel-${side}`)
+      ?.querySelector<HTMLElement>(
+        '.file-scroll, .cm-content, .home-page button, .compare-titles button',
+      );
+    content?.focus();
+    return !!content;
+  }
   function navigateTabs(e: KeyboardEvent<HTMLDivElement>) {
     const target = e.target;
     if (!(target instanceof HTMLElement) || e.nativeEvent.isComposing || e.defaultPrevented) return;
@@ -68,14 +77,7 @@ function Tabs({ side, pane }: { side: Side; pane: Pane }) {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !target.matches('[role="tab"]')) return;
     if ((e.key === 'Enter' || e.key === ' ') && target.getAttribute('aria-selected') === 'true') {
-      const panel = document.getElementById(`panel-${side}`);
-      const content = panel?.querySelector<HTMLElement>(
-        '.file-scroll, .cm-content, .home-page button, .compare-titles button',
-      );
-      if (content) {
-        e.preventDefault();
-        content.focus();
-      }
+      if (enterPanel()) e.preventDefault();
       return;
     }
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -172,7 +174,17 @@ function Tabs({ side, pane }: { side: Side; pane: Pane }) {
               tabIndex={editorId === t.id ? 0 : -1}
               aria-controls={`panel-${side}`}
               title={t.uri ? address(t.uri, places) : t.name}
-              onClick={() => activateEditor(side, t.id)}
+              onClick={(e) => {
+                // Keyboard navigation stays on the tab until Enter or Space.
+                // A pointer click should put the caret back in the document.
+                if (e.detail > 0) {
+                  const focused = document.activeElement;
+                  if (focused instanceof HTMLElement && focused.matches('.tab-main'))
+                    focused.blur();
+                  if (editorId === t.id) enterPanel();
+                }
+                activateEditor(side, t.id);
+              }}
             >
               <FilePenLine size={15} />
               <span className="tw:truncate">
