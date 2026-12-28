@@ -1,0 +1,18 @@
+[package]
+name = "truongfiles-search"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nucleo-matcher.workspace = true
+memchr.workspace = true
+unicode-normalization.workspace = true
+globset.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true

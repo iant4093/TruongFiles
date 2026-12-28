@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-folders"
+description = "Enables the review_folders command without any pre-configured scope."
+commands.allow = ["review_folders"]
+
+[[permission]]
+identifier = "deny-review-folders"
+description = "Denies the review_folders command without any pre-configured scope."
+commands.deny = ["review_folders"]

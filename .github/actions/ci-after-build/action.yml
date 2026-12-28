@@ -1,0 +1,11 @@
+name: Verify TruongFiles update
+description: Check the native updater package against the app key and CI version before upload.
+runs:
+  using: composite
+  steps:
+    - name: Test installed tools and compare bundled resources
+      shell: bash
+      run: node scripts/verify-bundle.mjs
+    - name: Verify signed installer and version
+      shell: bash
+      run: node scripts/release.mjs --verify-build

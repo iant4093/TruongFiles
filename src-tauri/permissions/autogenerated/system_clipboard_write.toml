@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-system-clipboard-write"
+description = "Enables the system_clipboard_write command without any pre-configured scope."
+commands.allow = ["system_clipboard_write"]
+
+[[permission]]
+identifier = "deny-system-clipboard-write"
+description = "Denies the system_clipboard_write command without any pre-configured scope."
+commands.deny = ["system_clipboard_write"]

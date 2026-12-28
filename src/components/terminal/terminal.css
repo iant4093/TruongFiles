@@ -1,0 +1,12 @@
+.tool-drawer[hidden],.terminal-area[hidden],.terminal-view[hidden],.workspace-status[hidden]{display:none}
+.terminal-area{display:flex;flex-direction:column;flex:1;min-height:0}
+.terminal-bar,.terminal-bar [role=tablist],.shell-tab {display:flex;align-items:center;gap:4px}
+.terminal-bar {padding:2px 12px 4px;color:var(--text-secondary);font-size:12px}
+.terminal-bar [role=tablist]{min-width:0;overflow:auto;margin-right:auto}
+.terminal-bar select {color:var(--text-secondary);background:var(--surface-input);border-radius:5px;border:0;padding:4px}
+.shell-tab {border-radius:5px;gap:0;background:var(--surface-tab);white-space:nowrap}
+.shell-tab [role=tab]{padding:5px 5px 5px 10px}
+.shell-tab:has([aria-selected=true]),.terminal-bar .button[aria-pressed=true] {background:var(--surface-input);color:var(--text-primary)}
+.terminal-view {padding:5px 6px 5px 15px;flex:1;min-height:0;overflow:hidden;background:#17191f}
+.terminal-view .xterm {height:100%;user-select:text}
+.terminal-view .xterm .xterm-viewport {overscroll-behavior:contain}

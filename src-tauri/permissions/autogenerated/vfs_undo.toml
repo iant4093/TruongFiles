@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vfs-undo"
+description = "Enables the vfs_undo command without any pre-configured scope."
+commands.allow = ["vfs_undo"]
+
+[[permission]]
+identifier = "deny-vfs-undo"
+description = "Denies the vfs_undo command without any pre-configured scope."
+commands.deny = ["vfs_undo"]

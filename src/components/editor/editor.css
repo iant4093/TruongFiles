@@ -1,0 +1,28 @@
+.editor-area {display:flex;flex-direction:column;flex:1;min-height:0}
+.editor-content {flex:1;min-height:0;position:relative;font-size:13px;user-select:text}
+.editor-controls,.editor-status {display:flex;align-items:center;gap:4px;flex:none;overflow-x:auto;white-space:nowrap;color:var(--text-secondary);padding:5px 10px;border-bottom:1px solid var(--border)}
+.editor-controls button {flex:none}
+.editor-controls :is(select,[aria-pressed=true]),.editor-status select {border-radius:5px;background:var(--surface-input);color:var(--text-primary);padding:5px;border:0;font-size:12px}
+.editor-controls select,.editor-status span:first-child {margin-right:auto}
+.editor-controls select{margin-left:auto;margin-right:0}
+.editor-status {font-size:12px;border-top:1px solid var(--border);border-bottom:0;gap:10px;padding-block:3px}
+.editor-status select{background:var(--surface-main)}
+.editor-content :is(.cm-gutters,.cm-panels,.cm-tooltip) {background:var(--surface-sidebar);border-color:var(--border);color:var(--text-secondary)}
+.editor-content .cm-scroller {font-family:Consolas, "SFMono-Regular", Menlo, monospace;line-height:1.55}
+.editor-content .cm-content {padding:8px 0}
+.editor-content .cm-activeLine,.editor-content .cm-activeLineGutter {background:var(--surface-input)}
+.editor-content .cm-editor.cm-focused {outline:none}
+.editor-content .cm-editor .cm-cursor {border-color:var(--text-primary)}
+.editor-content .cm-editor.cm-focused .cm-selectionBackground,.editor-content .cm-selectionBackground{background:color-mix(in srgb, var(--text-primary) 22%,var(--surface-input))}
+.editor-content .cm-textfield,.editor-content .cm-button {color:var(--text-primary);background:var(--surface-input);border:1px solid var(--border-button);border-radius:5px}
+.editor-content .cm-mergeView {height:100%;overflow:auto}
+.editor-content .cm-mergeView .cm-scroller {overflow:visible}
+.editor-content .cm-mergeView .cm-editor {height:auto}
+.editor-content .cm-mergeViewEditor:first-child {border-right:1px solid var(--border-strong)}
+.compare-titles strong {flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;font-weight:500;font-size:12px}
+@container pane (max-width:530px){.editor-controls button span {display:none}}
+
+.editor-conflict {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--surface-card);border-bottom:1px solid var(--border-strong);font-size:12px;max-height:38%;overflow:auto}
+.editor-conflict > span {flex:1 1 190px;line-height:1.45;overflow-wrap:anywhere}
+.editor-conflict > div {display:flex;flex-wrap:wrap;gap:6px}
+.editor-conflict .button {padding:4px 8px;font-size:12px}

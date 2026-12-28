@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-convert-conflicts"
+description = "Enables the convert_conflicts command without any pre-configured scope."
+commands.allow = ["convert_conflicts"]
+
+[[permission]]
+identifier = "deny-convert-conflicts"
+description = "Denies the convert_conflicts command without any pre-configured scope."
+commands.deny = ["convert_conflicts"]

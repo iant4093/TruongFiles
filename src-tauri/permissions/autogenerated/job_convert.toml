@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-convert"
+description = "Enables the job_convert command without any pre-configured scope."
+commands.allow = ["job_convert"]
+
+[[permission]]
+identifier = "deny-job-convert"
+description = "Denies the job_convert command without any pre-configured scope."
+commands.deny = ["job_convert"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vfs-mutate"
+description = "Enables the vfs_mutate command without any pre-configured scope."
+commands.allow = ["vfs_mutate"]
+
+[[permission]]
+identifier = "deny-vfs-mutate"
+description = "Denies the vfs_mutate command without any pre-configured scope."
+commands.deny = ["vfs_mutate"]

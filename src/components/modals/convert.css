@@ -1,0 +1,9 @@
+.convert-panel :is(label select, input[type="range"],input:not([type])) { margin-left:auto; min-width:0; max-width:70%; }
+.convert-panel input:not([type]),.convert-panel input[type="range"] {flex:1;}
+.convert-panel input[type="number"] {margin-left:auto;width:105px}
+.convert-panel input[type="range"] {accent-color:var(--strong)}
+.convert-panel output {font-variant-numeric:tabular-nums; width:3ch;text-align:right}
+.convert-pages {display:flex;gap:8px;align-items:center;min-width:0}
+.convert-pages select {flex:1;min-width:0;overflow:auto}
+.convert-pages option {padding:3px 5px;overflow:hidden;text-overflow:ellipsis}
+.convert-pages div {display:grid;gap:5px}

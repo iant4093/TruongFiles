@@ -1,0 +1,10 @@
+name: Exercise bundled helpers
+description: Verify the helper processes against isolated temporary fixtures before packaging.
+runs:
+  using: composite
+  steps:
+    - name: Test staged helpers
+      shell: bash
+      run: |
+        cargo test --locked --lib -p truongfiles-desktop -- --ignored --test-threads=1
+        cargo test --locked --lib -p truongfiles-workbench unicode_markdown_wraps_and_paginates -- --ignored --test-threads=1

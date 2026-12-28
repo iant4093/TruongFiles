@@ -1,0 +1,46 @@
+
+.cloud-page{font-size:13px;container-type:inline-size}
+.cloud-page .connection-heading{flex-wrap:wrap}
+.cloud-add{margin-left:auto}
+.cloud-welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:12% auto 10%;gap:14px;max-width:330px}
+.cloud-welcome>span{background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:18px;padding:14px;display:flex}
+.cloud-welcome h3{font-size:18px;margin:0;letter-spacing:-.3px;font-weight:550}
+.cloud-welcome p,.cloud-page .cloud-note{margin:0;line-height:1.6;color:var(--text-secondary)}
+.cloud-page .cloud-note{display:flex;align-items:flex-start;gap:8px;font-size:12px;padding-top:15px;border-top:1px solid var(--border-subtle)}
+.cloud-note svg{flex:none;margin-top:2px}
+.account-list{margin:10px 0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:10px}
+.account-item,.account-go,.provider-grid button{display:flex;align-items:center;min-width:0;gap:7px;color:inherit}
+.account-item,.provider-grid button{border-radius:9px;border:1px solid var(--border-subtle);background:var(--surface-card)}
+.account-item{padding:5px 10px 5px 5px;gap:4px}
+.account-go,.provider-grid button{padding:12px;gap:12px;flex:1;line-height:1.5;text-align:left;font-size:13px;border-radius:6px}
+.account-go span,.provider-grid button span{display:grid;flex:1;min-width:0}
+.account-go strong,.provider-grid strong{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-go small,.provider-grid small{font-size:11.5px;color:var(--text-secondary)}
+.account-go svg,.provider-grid svg{flex:none}
+.account-go:hover,.provider-grid button:hover{background:var(--surface-input)}
+.connect-panel.file-panel{width:min(550px,94vw)}
+.provider-grid,.connection-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#connect-cloud fieldset,.connect-panel details[open]{display:grid;gap:13px;padding:0;border:0;min-width:0;margin:0}
+#connect-cloud details summary{cursor:pointer;color:var(--text-secondary)}
+#connect-cloud details[open] summary{margin-bottom:8px;color:var(--text-primary)}
+#connect-cloud details label{margin-top:10px}
+.connection-fields .field:last-child:nth-child(odd){grid-column:1/-1}
+.cloud-field{display:flex;gap:5px;align-items:center;min-width:0}
+.cloud-field input{width:100%}
+.connect-panel .cloud-back{margin-right:auto}
+.provider-question{white-space:pre-line}
+.connect-status{display:flex;align-items:center;gap:9px;color:var(--text-secondary)}
+.connect-status svg{animation:cloud-spin 1s linear infinite}
+@keyframes cloud-spin{to{transform:rotate(360deg)}}
+@media(max-width:540px){.provider-grid,.connection-fields{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.connect-status svg{animation:none}}
+
+.drive-client { display:grid; gap:11px; min-width:0; }
+.drive-client p { margin:0; line-height:1.5; }
+.drive-client-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.drive-client-actions input[hidden] { display:none; }
+.drive-client [role="status"], .drive-shared small { font-size:12px; color:var(--text-secondary); }
+.drive-client .field { min-width:0; }
+.drive-client .field input { min-width:0; width:100%; }
+.drive-shared { display:grid; gap:5px; padding-top:10px; border-top:1px solid var(--border-subtle); }
+.drive-shared small { line-height:1.45; margin-left:20px; }

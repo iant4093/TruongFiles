@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-batch-rename"
+description = "Enables the job_batch_rename command without any pre-configured scope."
+commands.allow = ["job_batch_rename"]
+
+[[permission]]
+identifier = "deny-job-batch-rename"
+description = "Denies the job_batch_rename command without any pre-configured scope."
+commands.deny = ["job_batch_rename"]

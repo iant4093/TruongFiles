@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-measure"
+description = "Enables the storage_measure command without any pre-configured scope."
+commands.allow = ["storage_measure"]
+
+[[permission]]
+identifier = "deny-storage-measure"
+description = "Denies the storage_measure command without any pre-configured scope."
+commands.deny = ["storage_measure"]

@@ -1,0 +1,28 @@
+[package]
+name = "truongfiles-workbench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Offline previews and document, image and table converters for TruongFiles"
+
+[lints]
+workspace = true
+
+[dependencies]
+image.workspace = true
+webp.workspace = true
+csv.workspace = true
+parquet.workspace = true
+pdf-writer.workspace = true
+ttf-parser.workspace = true
+pulldown-cmark.workspace = true
+memchr.workspace = true
+flate2.workspace = true
+serde.workspace = true
+serde_json = {workspace=true, features=["preserve_order", "arbitrary_precision"]}
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

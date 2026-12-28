@@ -1,0 +1,8 @@
+name: Prepare desktop helpers
+description: Stage the pinned binaries, validate their checksums and include their license files.
+runs:
+  using: composite
+  steps:
+    - name: Prepare helpers
+      shell: bash
+      run: npm run prepare:tools

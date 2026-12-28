@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transfer-cancel-check"
+description = "Enables the transfer_cancel_check command without any pre-configured scope."
+commands.allow = ["transfer_cancel_check"]
+
+[[permission]]
+identifier = "deny-transfer-cancel-check"
+description = "Denies the transfer_cancel_check command without any pre-configured scope."
+commands.deny = ["transfer_cancel_check"]

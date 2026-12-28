@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-archive"
+description = "Enables the job_archive command without any pre-configured scope."
+commands.allow = ["job_archive"]
+
+[[permission]]
+identifier = "deny-job-archive"
+description = "Denies the job_archive command without any pre-configured scope."
+commands.deny = ["job_archive"]

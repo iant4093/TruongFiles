@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-index-trigger"
+description = "Enables the index_trigger command without any pre-configured scope."
+commands.allow = ["index_trigger"]
+
+[[permission]]
+identifier = "deny-index-trigger"
+description = "Denies the index_trigger command without any pre-configured scope."
+commands.deny = ["index_trigger"]

@@ -1,0 +1,82 @@
+[package]
+name = "truongfiles-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "TruongFiles desktop application"
+
+[lib]
+name = "truongfiles_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+serde_json.workspace = true
+
+[dependencies]
+same-file.workspace = true
+truongfiles-workbench.workspace = true
+rustls.workspace = true
+base64.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+keyring.workspace = true
+url.workspace = true
+zeroize.workspace = true
+crc32fast.workspace = true
+time.workspace = true
+zip.workspace = true
+tar.workspace = true
+flate2.workspace = true
+bzip2.workspace = true
+xz2.workspace = true
+zstd.workspace = true
+portable-pty.workspace = true
+encoding_rs.workspace = true
+truongfiles-search.workspace = true
+jwalk.workspace = true
+rayon.workspace = true
+globset.workspace = true
+regex.workspace = true
+drag.workspace = true
+async-trait.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+tokio-util.workspace = true
+notify.workspace = true
+open.workspace = true
+sysinfo.workspace = true
+trash.workspace = true
+walkdir.workspace = true
+sha2.workspace = true
+filetime.workspace = true
+uuid.workspace = true
+tempfile.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+tauri-plugin-autostart.workspace = true
+tauri-plugin-dialog.workspace = true
+tauri-plugin-shell.workspace = true
+tauri-plugin-single-instance.workspace = true
+tauri-plugin-updater.workspace = true
+tauri-plugin-window-state.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSWindow", "NSPanel", "NSResponder", "NSApplication", "NSPasteboard", "NSPasteboardItem"] }
+objc2-foundation = { workspace = true, features = ["NSArray", "NSString", "NSURL"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows.workspace = true

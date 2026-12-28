@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cloud-authorize"
+description = "Enables the cloud_authorize command without any pre-configured scope."
+commands.allow = ["cloud_authorize"]
+
+[[permission]]
+identifier = "deny-cloud-authorize"
+description = "Denies the cloud_authorize command without any pre-configured scope."
+commands.deny = ["cloud_authorize"]
