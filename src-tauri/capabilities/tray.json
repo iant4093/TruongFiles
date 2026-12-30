@@ -12,6 +12,7 @@
     "allow-settings-all",
     "allow-log-error",
     "allow-request-quit",
-    "allow-show-main-window"
+    "allow-show-main-window",
+    "allow-job-list"
   ]
 }
